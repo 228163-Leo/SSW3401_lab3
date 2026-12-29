@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../theme/app_palette.dart';
+
 enum TtsPlaybackState { stopped, playing, paused }
 
 /// SSW3401 Lab Task 3: Text-to-Speech (TTS) Studio.
 ///
-/// Demonstrates:
+/// Functional architecture references the Week 11 TTS tutorial:
 /// 1. Initializing FlutterTts and binding lifecycle callbacks (start, completion, pause, progress, error)
 /// 2. Synthesizing accessible spoken audio narration via speak(), pause(), and stop()
 /// 3. Live rate, pitch, and volume sliders (setSpeechRate, setPitch, setVolume)
@@ -192,7 +194,7 @@ class _TtsPageState extends State<TtsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Could not start TTS: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppPalette.error,
         ),
       );
     }
@@ -266,104 +268,76 @@ class _TtsPageState extends State<TtsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppPalette.canvas,
       appBar: AppBar(
-        title: const Text('Text-to-Speech (TTS)'),
-        backgroundColor: Colors.cyan.shade800,
-        foregroundColor: Colors.white,
+        backgroundColor: AppPalette.canvas,
+        foregroundColor: AppPalette.ink,
+        title: const Text(
+          'TTS Studio',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
+        actions: [
+          Center(child: _buildLiveStatePill()),
+          const SizedBox(width: 14),
+        ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildStatusBanner(),
+            if (_statusMessage != null) ...[
+              _buildErrorBanner(_statusMessage!),
+              const SizedBox(height: 12),
+            ],
+            _buildPresetStrip(),
+            const SizedBox(height: 14),
+            _buildScriptStudioCard(),
             const SizedBox(height: 16),
-            _buildScriptInputCard(),
-            const SizedBox(height: 16),
-            _buildAudioControlsCard(),
-            const SizedBox(height: 16),
-            _buildPresetAccessibilityCard(),
+            _buildVoiceTuningCard(),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusBanner() {
+  Widget _buildLiveStatePill() {
     final bool isSpeaking = _ttsState == TtsPlaybackState.playing;
     final bool isPaused = _ttsState == TtsPlaybackState.paused;
 
-    final String stateLabel = isSpeaking
+    final String label = isSpeaking
         ? 'SPEAKING'
         : (isPaused ? 'PAUSED' : 'READY');
-    final Color stateColor = isSpeaking
-        ? Colors.green.shade700
-        : (isPaused ? Colors.orange.shade800 : Colors.cyan.shade800);
+    final Color dotColor = isSpeaking
+        ? AppPalette.success
+        : (isPaused ? AppPalette.warning : AppPalette.ttsAccent);
+    final Color bgColor = isSpeaking
+        ? AppPalette.successSoft
+        : (isPaused ? AppPalette.warningSoft : AppPalette.ttsAccentSoft);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.cyan.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.cyan.shade200),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: dotColor.withValues(alpha: 0.3)),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            backgroundColor: stateColor.withValues(alpha: 0.15),
-            child: Icon(
-              isSpeaking ? Icons.graphic_eq : Icons.record_voice_over,
-              color: stateColor,
-            ),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: stateColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        stateLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _currentWord.isNotEmpty
-                            ? 'Word: "$_currentWord"'
-                            : 'Accessible Speech Synthesizer',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: Colors.cyan.shade900,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _statusMessage ??
-                      'Adjust rate, pitch, volume, and language using flutter_tts.',
-                  style: const TextStyle(fontSize: 12, color: Colors.black87),
-                ),
-              ],
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: dotColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
             ),
           ),
         ],
@@ -371,172 +345,399 @@ class _TtsPageState extends State<TtsPage> {
     );
   }
 
-  Widget _buildScriptInputCard() {
+  Widget _buildErrorBanner(String message) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppPalette.errorSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppPalette.error.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(fontSize: 12.5, color: AppPalette.error),
+      ),
+    );
+  }
+
+  Widget _buildPresetStrip() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 2, bottom: 8),
+          child: Text(
+            'QUICK SCRIPTS',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: AppPalette.inkMuted,
+            ),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _sampleScripts.map((preset) {
+              final isSelected = _textController.text.trim() == preset['text'];
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Material(
+                  color: isSelected ? AppPalette.ink : AppPalette.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      final script = preset['text']!;
+                      _textController.text = script;
+                      setState(() {});
+                      if (preset['label'] == 'Bahasa Melayu' &&
+                          _availableLanguages.contains('ms-MY')) {
+                        _updateLanguage('ms-MY');
+                      }
+                      _speak(script);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected ? AppPalette.ink : AppPalette.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 14,
+                            color: isSelected
+                                ? const Color(0xFF86EFAC)
+                                : AppPalette.ttsAccent,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            preset['label']!,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color:
+                                  isSelected ? Colors.white : AppPalette.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScriptStudioCard() {
     final fullText = _textController.text;
     final hasValidHighlight = _ttsState == TtsPlaybackState.playing &&
         _highlightEnd > _highlightStart &&
         _highlightEnd <= fullText.length;
 
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Narration Text',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Narration Text',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppPalette.ink,
+                ),
+              ),
+              const Spacer(),
+              if (_currentWord.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppPalette.ttsAccentSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '"$_currentWord"',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.ttsAccent,
+                    ),
+                  ),
+                )
+              else if (_textController.text.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    _textController.clear();
+                    setState(() {});
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppPalette.inkMuted,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _textController,
+            maxLines: 4,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.45,
+              color: AppPalette.ink,
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _textController,
-              maxLines: 4,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Type or choose a script below to read aloud...',
-                border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: 'Type study notes or tap a quick script above...',
+              hintStyle: const TextStyle(color: AppPalette.inkMuted),
+              filled: true,
+              fillColor: AppPalette.canvas,
+              contentPadding: const EdgeInsets.all(14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: AppPalette.ttsAccent,
+                  width: 1.6,
+                ),
               ),
             ),
-            if (hasValidHighlight) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
+          ),
+          if (hasValidHighlight) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppPalette.ttsAccentSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppPalette.ttsAccent.withValues(alpha: 0.25),
                 ),
-                child: RichText(
-                  text: TextSpan(
-                    style: const TextStyle(fontSize: 13, color: Colors.black87),
-                    children: [
-                      TextSpan(text: fullText.substring(0, _highlightStart)),
-                      TextSpan(
-                        text: fullText.substring(_highlightStart, _highlightEnd),
-                        style: TextStyle(
-                          backgroundColor: Colors.yellow.shade300,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
-                        ),
+              ),
+              child: RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: AppPalette.ink,
+                  ),
+                  children: [
+                    TextSpan(text: fullText.substring(0, _highlightStart)),
+                    TextSpan(
+                      text: fullText.substring(_highlightStart, _highlightEnd),
+                      style: const TextStyle(
+                        backgroundColor: AppPalette.ttsAccent,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
-                      TextSpan(text: fullText.substring(_highlightEnd)),
-                    ],
+                    ),
+                    TextSpan(text: fullText.substring(_highlightEnd)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: () => _speak(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppPalette.ttsAccent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 22),
+              label: const Text(
+                'Speak',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        _ttsState == TtsPlaybackState.playing ? _pause : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppPalette.ink,
+                      side: const BorderSide(color: AppPalette.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.pause_rounded, size: 19),
+                    label: const Text(
+                      'Pause',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        _ttsState != TtsPlaybackState.stopped ? _stop : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppPalette.error,
+                      side: BorderSide(
+                        color: _ttsState != TtsPlaybackState.stopped
+                            ? AppPalette.error.withValues(alpha: 0.45)
+                            : AppPalette.border,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.stop_rounded, size: 19),
+                    label: const Text(
+                      'Stop',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () => _speak(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.cyan.shade800,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('Speak'),
-                ),
-                OutlinedButton.icon(
-                  onPressed:
-                      _ttsState == TtsPlaybackState.playing ? _pause : null,
-                  icon: const Icon(Icons.pause),
-                  label: const Text('Pause'),
-                ),
-                OutlinedButton.icon(
-                  onPressed:
-                      _ttsState != TtsPlaybackState.stopped ? _stop : null,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
-                  ),
-                  icon: const Icon(Icons.stop),
-                  label: const Text('Stop'),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildAudioControlsCard() {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Speech & Accessibility Controls',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+  Widget _buildVoiceTuningCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Voice Tuning',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppPalette.ink,
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              key: ValueKey(_selectedLanguage),
-              initialValue: _selectedLanguage,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Language / Locale',
-                prefixIcon: Icon(Icons.language),
-                border: OutlineInputBorder(),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: ValueKey(_selectedLanguage),
+            initialValue: _selectedLanguage,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Language / Locale',
+              prefixIcon: const Icon(
+                Icons.language_rounded,
+                color: AppPalette.ttsAccent,
               ),
-              items: _availableLanguages
-                  .map(
-                    (lang) => DropdownMenuItem<String>(
-                      value: lang,
-                      child: Text(lang, overflow: TextOverflow.ellipsis),
-                    ),
-                  )
-                  .toList(),
-              onChanged: _updateLanguage,
+              filled: true,
+              fillColor: AppPalette.canvas,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
             ),
-            const SizedBox(height: 14),
-            _buildSliderControl(
-              icon: Icons.speed,
-              label: 'Speech Rate',
-              valueText: '${_speechRate.toStringAsFixed(2)}x',
-              value: _speechRate,
-              min: 0.1,
-              max: 1.0,
-              divisions: 9,
-              color: Colors.cyan.shade800,
-              onChanged: _updateSpeechRate,
-            ),
-            _buildSliderControl(
-              icon: Icons.tune,
-              label: 'Voice Pitch',
-              valueText: _pitch.toStringAsFixed(2),
-              value: _pitch,
-              min: 0.5,
-              max: 2.0,
-              divisions: 15,
-              color: Colors.indigo,
-              onChanged: _updatePitch,
-            ),
-            _buildSliderControl(
-              icon: Icons.volume_up,
-              label: 'Volume',
-              valueText: '${(_volume * 100).round()}%',
-              value: _volume,
-              min: 0.0,
-              max: 1.0,
-              divisions: 10,
-              color: Colors.teal,
-              onChanged: _updateVolume,
-            ),
-          ],
-        ),
+            items: _availableLanguages
+                .map(
+                  (lang) => DropdownMenuItem<String>(
+                    value: lang,
+                    child: Text(lang, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: _updateLanguage,
+          ),
+          const SizedBox(height: 16),
+          _buildSliderRow(
+            icon: Icons.speed_rounded,
+            label: 'Speech Rate',
+            valueText: '${_speechRate.toStringAsFixed(2)}x',
+            value: _speechRate,
+            min: 0.1,
+            max: 1.0,
+            divisions: 9,
+            accentColor: AppPalette.ttsAccent,
+            onChanged: _updateSpeechRate,
+          ),
+          _buildSliderRow(
+            icon: Icons.tune_rounded,
+            label: 'Voice Pitch',
+            valueText: _pitch.toStringAsFixed(2),
+            value: _pitch,
+            min: 0.5,
+            max: 2.0,
+            divisions: 15,
+            accentColor: AppPalette.ink,
+            onChanged: _updatePitch,
+          ),
+          _buildSliderRow(
+            icon: Icons.volume_up_rounded,
+            label: 'Volume',
+            valueText: '${(_volume * 100).round()}%',
+            value: _volume,
+            min: 0.0,
+            max: 1.0,
+            divisions: 10,
+            accentColor: AppPalette.quizAccent,
+            onChanged: _updateVolume,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSliderControl({
+  Widget _buildSliderRow({
     required IconData icon,
     required String label,
     required String valueText,
@@ -544,86 +745,57 @@ class _TtsPageState extends State<TtsPage> {
     required double min,
     required double max,
     required int divisions,
-    required Color color,
+    required Color accentColor,
     required ValueChanged<double> onChanged,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 17, color: accentColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                    color: AppPalette.ink,
+                  ),
+                ),
               ),
-            ),
-            Text(
-              valueText,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: color,
-                fontFamily: 'monospace',
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppPalette.canvas,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppPalette.border),
+                ),
+                child: Text(
+                  valueText,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    color: accentColor,
+                    fontFamily: 'monospace',
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
-        Slider(
-          value: value,
-          min: min,
-          max: max,
-          divisions: divisions,
-          activeColor: color,
-          label: valueText,
-          onChanged: onChanged,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPresetAccessibilityCard() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Quick Accessible Narration Presets',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Tap a preset to load and speak it immediately:',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _sampleScripts.map((preset) {
-                return ActionChip(
-                  avatar: const Icon(Icons.campaign, size: 16),
-                  label: Text(preset['label']!),
-                  onPressed: () {
-                    final script = preset['text']!;
-                    _textController.text = script;
-                    setState(() {});
-                    if (preset['label'] == 'Bahasa Melayu' &&
-                        _availableLanguages.contains('ms-MY')) {
-                      _updateLanguage('ms-MY');
-                    }
-                    _speak(script);
-                  },
-                );
-              }).toList(),
-            ),
-          ],
-        ),
+            ],
+          ),
+          Slider(
+            value: value,
+            min: min,
+            max: max,
+            divisions: divisions,
+            activeColor: accentColor,
+            label: valueText,
+            onChanged: onChanged,
+          ),
+        ],
       ),
     );
   }

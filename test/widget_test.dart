@@ -148,6 +148,8 @@ void main() {
     'TtsPage adjusts speech rate, speaks presets, and stops cleanly on dispose',
     (tester) async {
       await tester.pumpWidget(const QuizTtsApp());
+      await tester.ensureVisible(find.text('Open TTS Studio'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open TTS Studio'));
       await tester.pumpAndSettle();
 

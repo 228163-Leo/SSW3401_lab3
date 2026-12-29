@@ -24,13 +24,15 @@ A Flutter application built for **SSW3401 Mobile Application Development (Week 1
 
 ```text
 lib/
-├── main.dart                  # Material 3 app entry point
+├── main.dart                  # Material 3 app entry point & custom theme
 ├── models/
 │   └── quiz_question.dart     # QuizQuestion model + 8-question SSW3401 bank
-└── screens/
-    ├── home_page.dart         # Module launcher hub
-    ├── quiz_page.dart         # Stateful quiz engine + score summary + question TTS
-    └── tts_page.dart          # Full flutter_tts studio with sliders & presets
+├── screens/
+│   ├── home_page.dart         # Module launcher hub
+│   ├── quiz_page.dart         # Stateful quiz engine + score summary + question TTS
+│   └── tts_page.dart          # Full flutter_tts studio with sliders & presets
+└── theme/
+    └── app_palette.dart       # Shared Warm Studio color & surface tokens
 test/
 └── widget_test.dart           # Automated unit & widget tests (quiz, TTS, dispose)
 ```

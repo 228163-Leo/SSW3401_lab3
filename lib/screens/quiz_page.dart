@@ -5,12 +5,13 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/quiz_question.dart';
+import '../theme/app_palette.dart';
 
 /// SSW3401 Lab Task 3: Interactive Quiz Module with Integrated TTS Narration.
 ///
-/// Demonstrates:
+/// Functional architecture references the Week 10 Quiz & Week 11 TTS tutorials:
 /// 1. Stateful quiz engine managing active index, selection, and answer lock
-/// 2. Bounds-safe index progression with LinearProgressIndicator
+/// 2. Bounds-safe index progression with segmented progress indicator
 /// 3. Automated score calculation, best-score persistence, and clean reset
 /// 4. On-device Text-to-Speech (flutter_tts) narration of quiz questions
 ///    with Play/Stop controls and dynamic speech-rate adjustment
@@ -224,13 +225,39 @@ class _QuizPageState extends State<QuizPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppPalette.canvas,
       appBar: AppBar(
-        title: const Text('Interactive Quiz'),
-        backgroundColor: Colors.purple.shade800,
-        foregroundColor: Colors.white,
+        backgroundColor: AppPalette.canvas,
+        foregroundColor: AppPalette.ink,
+        title: const Text(
+          'Interactive Quiz',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
         actions: [
+          if (!_isQuizCompleted)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppPalette.ink,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Score: $_score',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
           IconButton(
-            icon: const Icon(Icons.restart_alt),
+            icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Restart Quiz',
             onPressed: _resetQuiz,
           ),
@@ -244,21 +271,20 @@ class _QuizPageState extends State<QuizPage> {
 
   Widget _buildQuizView() {
     final question = _questions[_currentIndex];
-    final progress = (_currentIndex + 1) / _questions.length;
     final isLastQuestion = _currentIndex == _questions.length - 1;
 
     return SafeArea(
       child: Column(
         children: [
-          _buildProgressHeader(question.topic, progress),
+          _buildSegmentedProgress(question.topic),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildQuestionCard(question),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   ...List.generate(question.options.length, (index) {
                     return _buildOptionTile(
                       index: index,
@@ -274,186 +300,248 @@ class _QuizPageState extends State<QuizPage> {
               ),
             ),
           ),
-          _buildBottomActionBar(isLastQuestion),
+          _buildBottomActionDock(isLastQuestion),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentedProgress(String topic) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Question ${_currentIndex + 1} of ${_questions.length}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  color: AppPalette.ink,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppPalette.quizAccentSoft,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppPalette.quizAccent.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Text(
+                  topic,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppPalette.quizAccent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: List.generate(_questions.length, (index) {
+              Color segColor;
+              if (index < _currentIndex) {
+                final answered = _userAnswers[index];
+                segColor = answered == _questions[index].correctIndex
+                    ? AppPalette.success
+                    : AppPalette.error.withValues(alpha: 0.75);
+              } else if (index == _currentIndex) {
+                segColor = AppPalette.quizAccent;
+              } else {
+                segColor = AppPalette.border;
+              }
+              return Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  height: 6,
+                  margin: EdgeInsets.only(
+                    right: index == _questions.length - 1 ? 0 : 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: segColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              );
+            }),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildQuestionCard(QuizQuestion question) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppPalette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppPalette.border),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              question.question,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                height: 1.35,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            question.question,
+            style: const TextStyle(
+              fontSize: 17.5,
+              fontWeight: FontWeight.w700,
+              height: 1.4,
+              color: AppPalette.ink,
             ),
-            const Divider(height: 22),
-            Row(
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            decoration: BoxDecoration(
+              color: AppPalette.canvas,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppPalette.border),
+            ),
+            child: Column(
               children: [
-                Icon(
-                  _isSpeaking ? Icons.graphic_eq : Icons.record_voice_over,
-                  size: 18,
-                  color: _isSpeaking
-                      ? Colors.green.shade700
-                      : Colors.cyan.shade800,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    _isSpeaking ? 'Reading question...' : 'Question Narration',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Icon(
+                      _isSpeaking
+                          ? Icons.graphic_eq_rounded
+                          : Icons.volume_up_rounded,
+                      size: 18,
                       color: _isSpeaking
-                          ? Colors.green.shade800
-                          : Colors.cyan.shade900,
+                          ? AppPalette.success
+                          : AppPalette.ttsAccent,
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _isSpeaking ? 'Speaking question...' : 'Voice Narration',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _isSpeaking
+                              ? AppPalette.success
+                              : AppPalette.ink,
+                        ),
+                      ),
+                    ),
+                    _buildCompactVoicePill(
+                      icon: Icons.play_arrow_rounded,
+                      label: 'Read',
+                      color: AppPalette.ttsAccent,
+                      background: AppPalette.ttsAccentSoft,
+                      onPressed: _speakCurrentQuestion,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactVoicePill(
+                      icon: Icons.stop_rounded,
+                      label: 'Stop',
+                      color: AppPalette.error,
+                      background: AppPalette.errorSoft,
+                      onPressed: _isSpeaking ? _stopSpeaking : null,
+                    ),
+                  ],
                 ),
-                TextButton.icon(
-                  onPressed: _speakCurrentQuestion,
-                  icon: const Icon(Icons.play_arrow, size: 18),
-                  label: const Text('Read'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.cyan.shade800,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _isSpeaking ? _stopSpeaking : null,
-                  icon: const Icon(Icons.stop, size: 18),
-                  label: const Text('Stop'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
-                    visualDensity: VisualDensity.compact,
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Text(
+                      'Rate',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppPalette.inkMuted,
+                      ),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _speechRate,
+                        min: 0.1,
+                        max: 1.0,
+                        divisions: 9,
+                        activeColor: AppPalette.ttsAccent,
+                        label: '${_speechRate.toStringAsFixed(1)}x',
+                        onChanged: _updateSpeechRate,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppPalette.surface,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppPalette.border),
+                      ),
+                      child: Text(
+                        '${_speechRate.toStringAsFixed(1)}x',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: AppPalette.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            Row(
-              children: [
-                Icon(Icons.speed, size: 16, color: Colors.cyan.shade800),
-                const SizedBox(width: 6),
-                const Text(
-                  'Rate',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: _speechRate,
-                    min: 0.1,
-                    max: 1.0,
-                    divisions: 9,
-                    activeColor: Colors.cyan.shade800,
-                    label: '${_speechRate.toStringAsFixed(1)}x',
-                    onChanged: _updateSpeechRate,
-                  ),
-                ),
-                Text(
-                  '${_speechRate.toStringAsFixed(1)}x',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    color: Colors.cyan.shade900,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildProgressHeader(String topic, double progress) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      color: Colors.purple.shade50,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
+  Widget _buildCompactVoicePill({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color background,
+    required VoidCallback? onPressed,
+  }) {
+    final enabled = onPressed != null;
+    return Material(
+      color: enabled ? background : AppPalette.surfaceMuted,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'Question ${_currentIndex + 1} of ${_questions.length}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Colors.purple.shade900,
-                ),
+              Icon(
+                icon,
+                size: 16,
+                color: enabled ? color : AppPalette.inkMuted.withValues(alpha: 0.5),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.purple.shade100,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      topic,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.purple.shade900,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.purple.shade800,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Score: $_score',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: enabled
+                      ? color
+                      : AppPalette.inkMuted.withValues(alpha: 0.5),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: Colors.purple.shade100,
-              color: Colors.purple.shade700,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -466,35 +554,40 @@ class _QuizPageState extends State<QuizPage> {
     final bool isSelected = _selectedOptionIndex == index;
     final bool isCorrectOption = index == correctIndex;
 
-    Color borderColor = Colors.grey.shade300;
-    Color fillColor = Colors.white;
-    Color badgeColor = Colors.grey.shade200;
-    Color badgeTextColor = Colors.black87;
-    IconData? trailingIcon;
-    Color? trailingColor;
+    Color borderColor = AppPalette.border;
+    Color fillColor = AppPalette.surface;
+    Color badgeColor = AppPalette.canvas;
+    Color badgeTextColor = AppPalette.ink;
+    IconData? statusIcon;
+    Color? statusColor;
 
     if (!_hasSubmittedAnswer) {
       if (isSelected) {
-        borderColor = Colors.purple.shade700;
-        fillColor = Colors.purple.shade50;
-        badgeColor = Colors.purple.shade700;
+        borderColor = AppPalette.quizAccent;
+        fillColor = AppPalette.quizAccentSoft;
+        badgeColor = AppPalette.quizAccent;
         badgeTextColor = Colors.white;
+        statusIcon = Icons.radio_button_checked_rounded;
+        statusColor = AppPalette.quizAccent;
+      } else {
+        statusIcon = Icons.radio_button_unchecked_rounded;
+        statusColor = AppPalette.border;
       }
     } else {
       if (isCorrectOption) {
-        borderColor = Colors.green.shade600;
-        fillColor = Colors.green.shade50;
-        badgeColor = Colors.green.shade700;
+        borderColor = AppPalette.success;
+        fillColor = AppPalette.successSoft;
+        badgeColor = AppPalette.success;
         badgeTextColor = Colors.white;
-        trailingIcon = Icons.check_circle;
-        trailingColor = Colors.green.shade700;
+        statusIcon = Icons.check_circle_rounded;
+        statusColor = AppPalette.success;
       } else if (isSelected) {
-        borderColor = Colors.red.shade600;
-        fillColor = Colors.red.shade50;
-        badgeColor = Colors.red.shade700;
+        borderColor = AppPalette.error;
+        fillColor = AppPalette.errorSoft;
+        badgeColor = AppPalette.error;
         badgeTextColor = Colors.white;
-        trailingIcon = Icons.cancel;
-        trailingColor = Colors.red.shade700;
+        statusIcon = Icons.cancel_rounded;
+        statusColor = AppPalette.error;
       }
     }
 
@@ -502,48 +595,61 @@ class _QuizPageState extends State<QuizPage> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10.0),
-      child: InkWell(
-        onTap: _hasSubmittedAnswer ? null : () => _selectOption(index),
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: fillColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: borderColor,
-              width: isSelected || (_hasSubmittedAnswer && isCorrectOption)
-                  ? 2
-                  : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _hasSubmittedAnswer ? null : () => _selectOption(index),
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: fillColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: borderColor,
+                width: isSelected || (_hasSubmittedAnswer && isCorrectOption)
+                    ? 1.8
+                    : 1,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 15,
-                backgroundColor: badgeColor,
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: badgeTextColor,
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    letter,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: badgeTextColor,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  text,
-                  style: const TextStyle(fontSize: 15, height: 1.3),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w500,
+                      color: AppPalette.ink,
+                    ),
+                  ),
                 ),
-              ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: 8),
-                Icon(trailingIcon, color: trailingColor, size: 22),
+                if (statusIcon != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(statusIcon, color: statusColor, size: 20),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -552,22 +658,25 @@ class _QuizPageState extends State<QuizPage> {
 
   Widget _buildFeedbackBox(QuizQuestion question) {
     final isCorrect = _selectedOptionIndex == question.correctIndex;
+    final accent = isCorrect ? AppPalette.success : AppPalette.warning;
+    final bg = isCorrect ? AppPalette.successSoft : AppPalette.warningSoft;
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isCorrect ? Colors.green.shade50 : Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isCorrect ? Colors.green.shade300 : Colors.orange.shade300,
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(
+          left: BorderSide(color: accent, width: 4),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            isCorrect ? Icons.lightbulb : Icons.info_outline,
-            color: isCorrect ? Colors.green.shade800 : Colors.orange.shade900,
+            isCorrect ? Icons.check_circle_outline : Icons.info_outline,
+            color: accent,
+            size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -577,16 +686,19 @@ class _QuizPageState extends State<QuizPage> {
                 Text(
                   isCorrect ? 'Correct!' : 'Incorrect Answer',
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: isCorrect
-                        ? Colors.green.shade900
-                        : Colors.orange.shade900,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: accent,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   question.explanation,
-                  style: const TextStyle(fontSize: 13, color: Colors.black87),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: AppPalette.ink,
+                  ),
                 ),
               ],
             ),
@@ -596,42 +708,54 @@ class _QuizPageState extends State<QuizPage> {
     );
   }
 
-  Widget _buildBottomActionBar(bool isLastQuestion) {
+  Widget _buildBottomActionDock(bool isLastQuestion) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+      decoration: const BoxDecoration(
+        color: AppPalette.surface,
+        border: Border(top: BorderSide(color: AppPalette.border)),
       ),
       child: SizedBox(
         width: double.infinity,
-        height: 48,
+        height: 50,
         child: _hasSubmittedAnswer
             ? ElevatedButton.icon(
                 onPressed: _isFinishing ? null : _nextQuestionOrFinish,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purple.shade800,
+                  backgroundColor: AppPalette.ink,
                   foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 icon: Icon(
-                  isLastQuestion ? Icons.summarize : Icons.arrow_forward,
+                  isLastQuestion
+                      ? Icons.insights_rounded
+                      : Icons.arrow_forward_rounded,
                 ),
                 label: Text(
                   isLastQuestion ? 'View Score Summary' : 'Next Question',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               )
             : ElevatedButton.icon(
                 onPressed:
                     _selectedOptionIndex == null ? null : _submitCurrentAnswer,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal.shade700,
+                  backgroundColor: AppPalette.quizAccent,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppPalette.surfaceMuted,
+                  disabledForegroundColor: AppPalette.inkMuted,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                icon: const Icon(Icons.check),
+                icon: const Icon(Icons.check_rounded),
                 label: const Text(
                   'Check Answer',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
       ),
@@ -640,183 +764,269 @@ class _QuizPageState extends State<QuizPage> {
 
   Widget _buildSummaryView() {
     final total = _questions.length;
-    final percentage = ((_score / total) * 100).round();
+    final ratio = total == 0 ? 0.0 : _score / total;
+    final percentage = (ratio * 100).round();
 
     String gradeLabel;
     Color gradeColor;
-    IconData gradeIcon;
 
     if (percentage >= 80) {
       gradeLabel = 'Excellent Mastery!';
-      gradeColor = Colors.green.shade700;
-      gradeIcon = Icons.emoji_events;
+      gradeColor = AppPalette.success;
     } else if (percentage >= 50) {
       gradeLabel = 'Good Effort!';
-      gradeColor = Colors.orange.shade800;
-      gradeIcon = Icons.thumb_up_alt;
+      gradeColor = AppPalette.warning;
     } else {
       gradeLabel = 'Keep Practicing!';
-      gradeColor = Colors.red.shade700;
-      gradeIcon = Icons.school;
+      gradeColor = AppPalette.error;
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            elevation: 3,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: AppPalette.ink,
+              borderRadius: BorderRadius.circular(24),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 34,
-                    backgroundColor: gradeColor.withValues(alpha: 0.14),
-                    child: Icon(gradeIcon, size: 38, color: gradeColor),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    gradeLabel,
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                      color: gradeColor,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$_score / $total Correct ($percentage%)',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.center,
+            child: Column(
+              children: [
+                SizedBox(
+                  width: 112,
+                  height: 112,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Chip(
-                        avatar: const Icon(
-                          Icons.star,
-                          size: 16,
-                          color: Colors.amber,
-                        ),
-                        label: Text('Best Score: $_bestScore / $total'),
+                      CircularProgressIndicator(
+                        value: ratio,
+                        strokeWidth: 9,
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        valueColor: AlwaysStoppedAnimation<Color>(gradeColor),
+                        strokeCap: StrokeCap.round,
                       ),
-                      Chip(
-                        avatar: const Icon(
-                          Icons.close,
-                          size: 16,
-                          color: Colors.redAccent,
+                      Center(
+                        child: Text(
+                          '$percentage%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        label: Text('Incorrect: ${total - _score}'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: _resetQuiz,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.purple.shade800,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                    icon: const Icon(Icons.replay),
-                    label: const Text('Retake Quiz'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Answer Review',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          ...List.generate(_questions.length, (index) {
-            final q = _questions[index];
-            final selected = _userAnswers[index];
-            final isCorrect = selected == q.correctIndex;
-
-            return Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(
-                  color:
-                      isCorrect ? Colors.green.shade200 : Colors.red.shade200,
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(14.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 16),
+                Text(
+                  gradeLabel,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: gradeColor == AppPalette.success
+                        ? const Color(0xFF6EE7B7)
+                        : (gradeColor == AppPalette.warning
+                            ? const Color(0xFFFCD34D)
+                            : const Color(0xFFFCA5A5)),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$_score / $total Correct ($percentage%)',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          isCorrect ? Icons.check_circle : Icons.cancel,
-                          color: isCorrect ? Colors.green : Colors.red,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Q${index + 1}. ${q.question}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Your Answer: ${selected != null ? q.options[selected] : "None"}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isCorrect
-                            ? Colors.green.shade800
-                            : Colors.red.shade800,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: _buildStatBox(
+                        label: 'Best Score',
+                        value: '$_bestScore / $total',
+                        icon: Icons.emoji_events_rounded,
+                        iconColor: const Color(0xFFFBBF24),
                       ),
                     ),
-                    if (!isCorrect)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2.0),
-                        child: Text(
-                          'Correct Answer: ${q.options[q.correctIndex]}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.green.shade800,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Text(
-                      q.explanation,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildStatBox(
+                        label: 'Incorrect',
+                        value: '${total - _score}',
+                        icon: Icons.close_rounded,
+                        iconColor: const Color(0xFFF87171),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _resetQuiz,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppPalette.quizAccent,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: const Text(
+                      'Retake Quiz',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            'Answer Review',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppPalette.ink,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...List.generate(_questions.length, (index) {
+            final q = _questions[index];
+            final selected = _userAnswers[index];
+            final isCorrect = selected == q.correctIndex;
+            final accent = isCorrect ? AppPalette.success : AppPalette.error;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: AppPalette.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppPalette.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isCorrect
+                              ? AppPalette.successSoft
+                              : AppPalette.errorSoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Q${index + 1}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          q.question,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            height: 1.35,
+                            color: AppPalette.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Your Answer: ${selected != null ? q.options[selected] : "None"}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (!isCorrect)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3.0),
+                      child: Text(
+                        'Correct Answer: ${q.options[q.correctIndex]}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppPalette.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    q.explanation,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppPalette.inkMuted,
+                    ),
+                  ),
+                ],
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatBox({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: iconColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 11, color: Colors.white60),
+                ),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
